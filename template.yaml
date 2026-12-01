@@ -1,0 +1,73 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Protected serverless resume REST API backed by DynamoDB.
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 128
+    Architectures: [arm64]
+Resources:
+  ResumeTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-resume'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: PK, AttributeType: S}
+        - {AttributeName: SK, AttributeType: S}
+      KeySchema:
+        - {AttributeName: PK, KeyType: HASH}
+        - {AttributeName: SK, KeyType: RANGE}
+      SSESpecification: {SSEEnabled: true}
+  ResumeApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      EndpointConfiguration: REGIONAL
+      Auth:
+        ApiKeyRequired: true
+        UsagePlan:
+          CreateUsagePlan: PER_API
+          UsagePlanName: !Sub '${AWS::StackName}-usage'
+          Throttle: {BurstLimit: 5, RateLimit: 2}
+          Quota: {Limit: 1000, Period: DAY}
+  ResumeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: app.lambda_handler
+      Environment:
+        Variables: {TABLE_NAME: !Ref ResumeTable}
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref ResumeTable}
+      Events:
+        Personal: {Type: Api, Properties: {RestApiId: !Ref ResumeApi, Path: /personal, Method: get}}
+        Experience: {Type: Api, Properties: {RestApiId: !Ref ResumeApi, Path: /experience, Method: get}}
+        Education: {Type: Api, Properties: {RestApiId: !Ref ResumeApi, Path: /education, Method: get}}
+        Skills: {Type: Api, Properties: {RestApiId: !Ref ResumeApi, Path: /skills, Method: get}}
+        Resume: {Type: Api, Properties: {RestApiId: !Ref ResumeApi, Path: /resume, Method: get}}
+  SeedFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: seed.lambda_handler
+      Timeout: 30
+      Environment:
+        Variables: {TABLE_NAME: !Ref ResumeTable}
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref ResumeTable}
+  SeedResume:
+    Type: Custom::SeedResume
+    DependsOn: SeedFunction
+    Properties:
+      ServiceToken: !GetAtt SeedFunction.Arn
+      TableName: !Ref ResumeTable
+      SeedVersion: '1'
+Outputs:
+  ApiUrl:
+    Description: Base URL for the protected resume API.
+    Value: !Sub 'https://${ResumeApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/prod/'
+  ApiKeyId:
+    Description: API Gateway API key identifier; retrieve value with get-api-key.
+    Value: !Ref ResumeApiApiKey

@@ -1,0 +1,6 @@
+{
+  "personal": {"name": "Alex Morgan", "title": "Cloud Software Engineer", "email": "alex.morgan@example.com", "location": "Seattle, WA", "summary": "Cloud-focused software engineer building reliable applications."},
+  "experience": [{"company": "Northstar Systems", "title": "Software Engineer", "location": "Seattle, WA", "start_date": "2022-06", "end_date": "Present", "highlights": ["Built cloud-native services for customer-facing products.", "Improved deployment reliability through infrastructure automation."]}],
+  "education": [{"institution": "State University", "degree": "B.S. Computer Science", "location": "Seattle, WA", "graduation_date": "2022"}],
+  "skills": ["Python", "AWS", "AWS Lambda", "Amazon API Gateway", "Amazon DynamoDB", "CloudFormation", "REST APIs"]
+}
